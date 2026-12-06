@@ -127,6 +127,28 @@ class MainActivityTest {
         }
     }
 
+    @Test fun updatesSection_showsVersionAndAutoUpdateOnByDefault() {
+        ActivityScenario.launch(MainActivity::class.java).onActivity { a ->
+            val label = a.findViewById<android.widget.TextView>(R.id.versionLabel).text.toString()
+            assertTrue(label, label.startsWith("Version "))
+            assertTrue(a.findViewById<MaterialSwitch>(R.id.autoUpdate).isChecked)
+            assertEquals("Check for updates", a.findViewById<MaterialButton>(R.id.updateButton).text.toString())
+        }
+    }
+
+    @Test fun updateAvailable_buttonOffersInstall() {
+        ActivityScenario.launch(MainActivity::class.java).onActivity { a ->
+            Updater.setState(Updater.State.Available(Release("9.9", "https://x/MotionCues.apk", "")))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("Install version 9.9", a.findViewById<MaterialButton>(R.id.updateButton).text.toString())
+            shot(a.window.decorView, "app_update_available")
+            // Without "Install unknown apps" allowed, tapping it sends the user to that setting.
+            a.findViewById<MaterialButton>(R.id.updateButton).performClick()
+            assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, shadowOf(a).nextStartedActivity.action)
+            Updater.setState(Updater.State.Idle)
+        }
+    }
+
     @Test fun sliders_saveSettings() {
         ActivityScenario.launch(MainActivity::class.java).onActivity { a ->
             val s = a.findViewById<com.google.android.material.slider.Slider>(R.id.size)

@@ -16,6 +16,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_MATCH_COLORS, false)
         set(v) = sp.edit().putBoolean(KEY_MATCH_COLORS, v).apply()
 
+    var autoUpdate: Boolean
+        get() = sp.getBoolean(KEY_AUTO_UPDATE, true)
+        set(v) = sp.edit().putBoolean(KEY_AUTO_UPDATE, v).apply()
+
     /** Dot size multiplier, 0.5 – 2.0 (1.0 = medium). */
     var dotSize: Float
         get() = sp.getFloat(KEY_SIZE, 1f)
@@ -30,6 +34,7 @@ class Prefs(context: Context) {
         const val KEY_AUTO_START = "auto_start"
         const val KEY_MATCH_COLORS = "match_colors"
         const val KEY_SIZE = "dot_size"
+        const val KEY_AUTO_UPDATE = "auto_update"
         const val KEY_SENSITIVITY = "sensitivity"
     }
 }

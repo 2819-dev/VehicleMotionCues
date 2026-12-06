@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,9 +13,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      # GitHub's Ubuntu runners already include the Android SDK.
       - run: ./gradlew testReleaseUnitTest assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: MotionCues-apk
           path: app/build/outputs/apk/release/app-release.apk
+      # A new versionName on the default branch becomes a GitHub Release.
+      # Installed apps check the latest Release and update themselves.
+      - name: Publish release
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; nothing to publish."
+            exit 0
+          fi
+          cp app/build/outputs/apk/release/app-release.apk MotionCues.apk
+          git log -1 --pretty=%B | sed '/^Co-Authored-By:/d;/^Claude-Session:/d' > notes.md
+          gh release create "v$VERSION" MotionCues.apk --title "Motion Cues $VERSION" --notes-file notes.md

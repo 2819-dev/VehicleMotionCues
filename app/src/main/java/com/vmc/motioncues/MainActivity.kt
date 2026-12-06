@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,6 +33,12 @@ class MainActivity : AppCompatActivity() {
     private var pendingStartAfterOverlay = false
 
     private val stateListener: () -> Unit = { runOnUiThread { render() } }
+    private val updateListener: (Updater.State) -> Unit = { renderUpdate(it) }
+    private lateinit var updateButton: MaterialButton
+    private lateinit var updateStatus: TextView
+    private lateinit var updateProgress: com.google.android.material.progressindicator.LinearProgressIndicator
+    /** Set while the user is in Settings allowing "Install unknown apps". */
+    private var pendingInstall: Release? = null
 
     private val captureLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -106,18 +113,46 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // ---- Updates ----
+        updateButton = findViewById(R.id.updateButton)
+        updateStatus = findViewById(R.id.updateStatus)
+        updateProgress = findViewById(R.id.updateProgress)
+        findViewById<TextView>(R.id.versionLabel).text =
+            getString(R.string.version_label, Updater.currentVersion(this))
+        val autoUpdate = findViewById<MaterialSwitch>(R.id.autoUpdate)
+        autoUpdate.isChecked = prefs.autoUpdate
+        autoUpdate.setOnCheckedChangeListener { _, checked ->
+            prefs.autoUpdate = checked
+            if (checked) UpdateWorker.checkSoon(this)
+        }
+        updateButton.setOnClickListener {
+            when (val st = Updater.state) {
+                is Updater.State.Available -> installUpdate(st.release)
+                else -> Updater.checkNow(this)
+            }
+        }
+        UpdateWorker.schedule(this)
+
         size.addOnChangeListener { _, v, fromUser -> if (fromUser) prefs.dotSize = v }
         sens.addOnChangeListener { _, v, fromUser -> if (fromUser) prefs.sensitivity = v }
     }
 
     override fun onStart() {
         super.onStart()
+        visible = true
         MotionCueService.addListener(stateListener)
+        Updater.addListener(updateListener)
         render()
+        renderUpdate(Updater.state)
+        // Quietly look for a new version each time the app is opened.
+        if (Updater.state is Updater.State.Idle) Updater.checkNow(this)
     }
 
     override fun onResume() {
         super.onResume()
+        pendingInstall?.let { r ->
+            if (Updater.canInstall(this)) { pendingInstall = null; Updater.downloadAndInstall(this, r) }
+        }
         if (pendingStartAfterOverlay && Settings.canDrawOverlays(this)) {
             pendingStartAfterOverlay = false
             onStartPressed()
@@ -126,8 +161,50 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        visible = false
         MotionCueService.removeListener(stateListener)
+        Updater.removeListener(updateListener)
         super.onStop()
+    }
+
+    private fun installUpdate(r: Release) {
+        if (MotionCueService.running) {
+            // Installing restarts the app, which would stop the dots mid-ride.
+            Toast.makeText(this, R.string.update_stop_first, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!Updater.canInstall(this)) {
+            pendingInstall = r
+            Toast.makeText(this, R.string.update_need_permission, Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        Updater.downloadAndInstall(this, r)
+    }
+
+    private fun renderUpdate(st: Updater.State) {
+        updateProgress.visibility = View.GONE
+        updateButton.isEnabled = true
+        updateButton.text = getString(R.string.check_updates)
+        updateStatus.text = when (st) {
+            Updater.State.Idle -> ""
+            Updater.State.Checking -> { updateButton.isEnabled = false; getString(R.string.update_checking) }
+            is Updater.State.UpToDate -> getString(R.string.update_up_to_date)
+            is Updater.State.Available -> {
+                updateButton.text = getString(R.string.install_update, st.release.versionName)
+                getString(R.string.update_available, st.release.versionName)
+            }
+            is Updater.State.Downloading -> {
+                updateButton.isEnabled = false
+                updateProgress.visibility = View.VISIBLE
+                updateProgress.isIndeterminate = st.percent < 0
+                if (st.percent >= 0) updateProgress.setProgressCompat(st.percent, true)
+                getString(R.string.update_downloading, st.release.versionName, st.percent.coerceAtLeast(0))
+            }
+            Updater.State.Installing -> { updateButton.isEnabled = false; getString(R.string.update_installing) }
+            Updater.State.WaitingForConfirmation -> getString(R.string.update_confirm)
+            is Updater.State.Error -> st.message
+        }
     }
 
     private fun onStartPressed() {
@@ -186,4 +263,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun Float.snap(step: Float) = Math.round(this / step) * step
+
+    companion object {
+        /** True while the main screen is on screen (used to decide how to ask about installs). */
+        @Volatile var visible = false
+            private set
+    }
 }

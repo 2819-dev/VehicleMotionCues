@@ -224,6 +224,8 @@ class MotionCueService : Service(), SharedPreferences.OnSharedPreferenceChangeLi
         stopSelf()
         running = false; matching = false
         notifyListeners()
+        // An update may have been waiting for the dots to be turned off.
+        UpdateWorker.checkSoon(this)
     }
 
     private fun notifyState() {

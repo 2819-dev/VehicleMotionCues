@@ -19,4 +19,24 @@
     <string name="notif_text_auto">Started automatically in vehicle</string>
     <string name="notif_text">Tap to open settings</string>
     <string name="notif_stop">Stop</string>
+    <string name="updates">Updates</string>
+    <string name="version_label">Version %s</string>
+    <string name="auto_update">Update automatically</string>
+    <string name="auto_update_sub">Checks for new versions twice a day and installs them while the dots are off</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="install_update">Install version %s</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You have the latest version.</string>
+    <string name="update_available">Version %s is available.</string>
+    <string name="update_downloading">Downloading version %1$s… %2$d%%</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_confirm">Tap Install to finish updating.</string>
+    <string name="update_need_permission">Allow \"Install unknown apps\" for Motion Cues so it can update itself, then come back.</string>
+    <string name="update_stop_first">Turn the dots off first. Updating restarts the app.</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_available_title">Motion Cues %s is available</string>
+    <string name="update_tap_to_allow">Tap to update</string>
+    <string name="update_ready_title">Motion Cues update ready</string>
+    <string name="update_ready_text">Tap to install</string>
+    <string name="update_cancelled">Update cancelled.</string>
 </resources>
