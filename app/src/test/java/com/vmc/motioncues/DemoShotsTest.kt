@@ -107,6 +107,9 @@ class DemoShotsTest {
         save(composite(bg, v, null), "1_at_rest_ringed")
         v.luminanceAt = luminanceOf(bg)
         save(composite(bg, v, null), "2_at_rest_matched_colors")
+        m.forward = 0.7f
+        repeat(120) { v.step(1 / 60f) }
+        save(composite(bg, v, null), "2b_gentle_motion_few_dots")
         m.lateral = -2.6f; m.forward = 0.8f
         repeat(60) { v.step(1 / 60f) }
         save(composite(bg, v, null), "3_left_turn_matched_colors")
@@ -124,12 +127,12 @@ class DemoShotsTest {
         val dir = File(out, "drive").apply { deleteRecursively(); mkdirs() }
         data class Seg(val until: Float, val lat: Float, val fwd: Float, val label: String)
         val script = listOf(
-            Seg(1.0f, 0f, 0f, "Cruising"),
-            Seg(2.6f, 0f, 2.2f, "Speeding up  → dots slide down"),
+            Seg(1.0f, 0f, 0f, "Cruising  → only the fixed side dots"),
+            Seg(2.6f, 0f, 2.2f, "Speeding up  → dots appear, flow down"),
             Seg(3.4f, 0f, 0f, "Cruising"),
-            Seg(5.0f, -2.8f, 0.3f, "Left turn  → dots slide right"),
+            Seg(5.0f, -2.8f, 0.3f, "Left turn  → dots flow right"),
             Seg(5.8f, 0f, 0f, "Cruising"),
-            Seg(7.0f, 0f, -3.2f, "Braking  → dots slide up"),
+            Seg(7.0f, 0f, -3.2f, "Braking  → dots flow up"),
             Seg(8.0f, 0f, 0f, "Stopped"),
         )
         val fps = 15

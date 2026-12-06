@@ -161,7 +161,7 @@ class MotionCueService : Service(), SharedPreferences.OnSharedPreferenceChangeLi
         pw.println("lateral=${motion?.lateral} forward=${motion?.forward}")
         dots?.let {
             pw.println("view=${it.width}x${it.height} attached=${it.isAttachedToWindow} shown=${it.isShown}")
-            pw.println("offX=${it.offX} offY=${it.offY} flowAlpha=${it.flowAlpha} flowX=${it.flowX}")
+            pw.println("level=${it.level} motionDots=${it.visibleMotionDots()} flowX=${it.flowX} flowY=${it.flowY}")
             pw.println("dotScale=${it.dotScale} sensitivity=${it.sensitivity}")
         }
     }

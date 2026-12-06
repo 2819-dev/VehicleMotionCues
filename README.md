@@ -10,9 +10,9 @@ matches what your body feels. It works like Apple's Vehicle Motion Cues.
 |---|---|---|
 | ![](screenshots/emulator/1_app_landscape_off.png) | ![](screenshots/app_landscape_dark.png) | ![](screenshots/emulator/3_dots_over_home_screen.png) |
 
-| Left turn, matched colors | Hard braking, ringed dots | Portrait, dots on |
+| Gentle motion: a few dots | Left turn: many dots, matched colors | Hard braking, ringed dots |
 |---|---|---|
-| ![](screenshots/demo/3_left_turn_matched_colors.png) | ![](screenshots/demo/4_hard_braking_ringed.png) | ![](screenshots/app_portrait_running.png) |
+| ![](screenshots/demo/2b_gentle_motion_few_dots.png) | ![](screenshots/demo/3_left_turn_matched_colors.png) | ![](screenshots/demo/4_hard_braking_ringed.png) |
 
 `screenshots/emulator/` holds real captures from an Android 11 emulator set up like a
 Tab P11 (2000×1200). The other images are rendered by the test suite from the app's own drawing
@@ -20,11 +20,12 @@ code.
 
 ## What you see
 
-- **4 dots on the left and 4 on the right**, always on. They slide opposite to the car's
-  acceleration, the way loose objects in the car do. Braking slides them up, speeding up slides
-  them down, and turning left slides them right.
-- **More dots across the screen** fade in when the motion gets stronger, such as hard braking or
-  sharp turns. They flow in the direction of the motion and fade out once the ride is smooth again.
+- **4 dots on the left and 4 on the right**, always on and **fixed in place**, spread from top
+  to bottom. They're steady landmarks, like the edge of a window.
+- **More dots appear as the car moves.** Gentle motion brings out a few; harder braking, speeding
+  up or turning brings out more, until they fill the space between the side columns. They flow
+  the way your body is pushed: speeding up → down, braking → up, turning left → right. When the
+  ride smooths out they fade away again.
 - The dots **float over every app** (video, games, browser) and never block touches.
 
 ## Controls

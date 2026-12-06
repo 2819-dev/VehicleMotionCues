@@ -88,7 +88,9 @@ class DotsViewTest {
         assertEquals(4, dots.count { it.first > W * 0.85f })
         // Evenly spread vertically at 1/5 … 4/5 of the height.
         val ys = dots.filter { it.first < W / 2 }.map { it.second }.sorted()
-        ys.forEachIndexed { i, y -> assertEquals(H * (i + 1) / 5f, y, 3f) }
+        ys.forEachIndexed { i, y -> assertEquals(H * (0.1f + 0.8f * i / 3f), y, 3f) }
+        // Spread out: from 10% to 90% of the height.
+        assertTrue(ys.last() - ys.first() >= H * 0.79f)
     }
 
     @Test fun atRest_noRedrawNeeded_motionWakesItUp() {
@@ -107,46 +109,61 @@ class DotsViewTest {
         assertEquals(8, blobs(render(v)).size)
     }
 
-    @Test fun speedingUp_dotsSlideDown_braking_dotsSlideUp() {
-        val m = FakeMotion(); val v = view(m)
-        m.forward = 2f; settle(v, 0.5f)
-        assertTrue("offY=${v.offY}", v.offY > 80f)
-        m.forward = -2f; settle(v, 0.5f)
-        assertTrue("offY=${v.offY}", v.offY < -80f)
-        assertEquals(0f, v.offX, 0.01f)
+    /** Side-column dot centres: within a few px of the column positions. */
+    private fun sideDots(v: DotsView) = blobs(render(v)).filter {
+        Math.abs(it.first - v.sideMargin()) < 6f || Math.abs(it.first - (W - v.sideMargin())) < 6f
     }
 
-    @Test fun leftTurn_dotsSlideRight() {
-        val m = FakeMotion(); val v = view(m)
-        m.lateral = -2f; settle(v, 0.5f)
-        assertTrue("offX=${v.offX}", v.offX > 80f)
-        val dots = blobs(render(v))
-        assertTrue(dots.filter { it.first < W / 2 }.all { it.first > v.sideMargin() + 80 })
-    }
-
-    @Test fun hardestTurns_neverPushSideDotsOffScreen() {
-        val m = FakeMotion(); val v = view(m).apply { dotScale = 2f; sensitivity = 3f }
-        for (lat in listOf(-20f, 20f)) {
-            m.lateral = lat; m.forward = 20f * Math.signum(lat); settle(v, 1f)
-            val r = 7f * ctx.resources.displayMetrics.density * 2f
-            val xs = listOf(v.sideMargin() + v.offX, W - v.sideMargin() + v.offX)
-            xs.forEach { x -> assertTrue("x=$x", x - r >= 0 && x + r <= W) }
-            val ys = (1..4).map { H * it / 5f + v.offY }
-            ys.forEach { y -> assertTrue("y=$y", y - r >= 0 && y + r <= H) }
+    @Test fun sideDots_neverMove_evenInHardestMotion() {
+        val m = FakeMotion(); val v = view(m).apply { sensitivity = 3f }
+        val rest = sideDots(v).sortedWith(compareBy({ it.first }, { it.second }))
+        for ((lat, fwd) in listOf(-20f to 0f, 20f to 0f, 0f to 20f, 0f to -20f, 8f to -8f)) {
+            m.lateral = lat; m.forward = fwd; settle(v, 1f)
+            val now = sideDots(v).sortedWith(compareBy({ it.first }, { it.second }))
+            assertEquals(8, now.size)
+            now.zip(rest).forEach { (a, b) ->
+                assertEquals(b.first, a.first, 1f); assertEquals(b.second, a.second, 1f)
+            }
         }
     }
 
-    @Test fun displacementIsCapped() {
+    @Test fun moreMotion_moreDots() {
         val m = FakeMotion(); val v = view(m)
-        m.forward = 50f; settle(v, 1f)
-        assertTrue(v.offY <= v.maxOffY() + 0.5f)
+        val counts = listOf(0f, 0.6f, 1.2f, 1.8f, 3f).map { a ->
+            m.forward = a; settle(v, 2f); v.visibleMotionDots()
+        }
+        assertEquals("no motion → only the side dots", 0, counts[0])
+        assertTrue("gentle motion shows a few: $counts", counts[1] in 1..8)
+        for (i in 1 until counts.size) assertTrue("should grow: $counts", counts[i] >= counts[i - 1])
+        assertTrue("strong motion fills the screen: $counts", counts.last() >= 20)
     }
 
-    @Test fun sensitivityScalesMotion() {
-        val m = FakeMotion(); m.forward = 1f
-        val v1 = view(m).apply { sensitivity = 0.5f }; settle(v1, 1f)
-        val v2 = view(m).apply { sensitivity = 2f }; settle(v2, 1f)
-        assertEquals(4f, v2.offY / v1.offY, 0.1f)
+    @Test fun motionDots_flowTheWayYouArePushed() {
+        val m = FakeMotion(); val v = view(m)
+        fun travel(lat: Float, fwd: Float): Pair<Float, Float> {
+            val x0 = v.flowX; val y0 = v.flowY
+            m.lateral = lat; m.forward = fwd; v.step(1 / 60f)
+            return (v.flowX - x0) to (v.flowY - y0)
+        }
+        assertTrue("speeding up → down", travel(0f, 2f).second > 0f)
+        assertTrue("braking → up", travel(0f, -2f).second < 0f)
+        assertTrue("left turn → right", travel(-2f, 0f).first > 0f)
+        assertTrue("right turn → left", travel(2f, 0f).first < 0f)
+    }
+
+    @Test fun motionDots_keepTheirIdentityWhileFlowing() {
+        // A dot that's visible must not blink out just because the lattice wrapped a cell.
+        val m = FakeMotion(); val v = view(m)
+        m.forward = 1.0f; settle(v, 2f)
+        val counts = (0 until 240).map { v.step(1 / 60f); v.visibleMotionDots() }
+        assertTrue("count jumped around: ${counts.distinct()}", counts.max() - counts.min() <= 6)
+    }
+
+    @Test fun sensitivity_showsMoreDotsForSameMotion() {
+        val m = FakeMotion(); m.forward = 0.8f
+        val low = view(m).apply { sensitivity = 0.5f }; settle(low, 2f)
+        val high = view(m).apply { sensitivity = 2f }; settle(high, 2f)
+        assertTrue("${low.visibleMotionDots()} vs ${high.visibleMotionDots()}", high.visibleMotionDots() > low.visibleMotionDots())
     }
 
     @Test fun dotSizeSlider_changesRadius() {
@@ -163,8 +180,6 @@ class DotsViewTest {
 
     @Test fun strongMotion_extraDotsAppearAcrossScreen_andFadeAway() {
         val m = FakeMotion(); val v = view(m)
-        m.lateral = 0.3f; settle(v, 1f)
-        assertEquals("gentle motion: only side dots", 8, blobs(render(v)).size)
         m.lateral = -3f; m.forward = 1.5f; settle(v, 1f)
         val strong = render(v)
         save(strong, "dots_strong_motion")
@@ -181,8 +196,8 @@ class DotsViewTest {
         val v = view(FakeMotion())
         v.luminanceAt = { fx, _ -> if (fx < 0.5f) 1f else 0.05f }
         val b = render(v)
-        val left = b.getPixel(v.sideMargin().toInt(), H / 5)
-        val right = b.getPixel((W - v.sideMargin()).toInt(), H / 5)
+        val left = b.getPixel(v.sideMargin().toInt(), v.sideY(0).toInt())
+        val right = b.getPixel((W - v.sideMargin()).toInt(), v.sideY(0).toInt())
         assertTrue("left=${Integer.toHexString(left)}", Color.red(left) < 90)
         assertTrue("right=${Integer.toHexString(right)}", Color.red(right) > 170)
     }
@@ -194,7 +209,7 @@ class DotsViewTest {
             val bg = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(g, g, g)) }
             v.luminanceAt = { _, _ -> lum }
             val b = render(v, bg)
-            val c = b.getPixel(v.sideMargin().toInt(), H / 5)
+            val c = b.getPixel(v.sideMargin().toInt(), v.sideY(0).toInt())
             assertTrue("lum=$lum dot=${Color.red(c)} bg=$g", Math.abs(Color.red(c) - g) > 60)
         }
     }
@@ -204,7 +219,7 @@ class DotsViewTest {
         for (bgColor in listOf(Color.WHITE, Color.BLACK)) {
             val bg = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).apply { eraseColor(bgColor) }
             val b = render(v, bg)
-            val cx = v.sideMargin().toInt(); val cy = H / 5
+            val cx = v.sideMargin().toInt(); val cy = v.sideY(0).toInt()
             val r = (7f * ctx.resources.displayMetrics.density).toInt()
             // Some pixel within the dot must contrast strongly with the background.
             val contrast = (cx - r..cx + r).maxOf { x -> Math.abs(Color.red(b.getPixel(x, cy)) - Color.red(bgColor)) }

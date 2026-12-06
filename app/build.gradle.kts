@@ -11,8 +11,8 @@ android {
         applicationId = "com.vmc.motioncues"
         minSdk = 30          // Android 11 – oldest Android the Lenovo Tab P11 family runs
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {

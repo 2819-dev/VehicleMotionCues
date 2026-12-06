@@ -15,11 +15,11 @@ import kotlin.math.sqrt
 /**
  * Full-screen, transparent, non-touchable view that draws the motion cue dots.
  *
- *  - Side dots: a column of 4 dots near each edge, always visible. They shift opposite to the
- *    vehicle's acceleration (brake → dots slide up, accelerate → down, turn left → slide right),
- *    the way loose objects in the car would.
- *  - Flow dots: a lattice spread across the screen that fades in when motion gets stronger and
- *    drifts with it, so the eyes see the same motion the body feels.
+ *  - Side dots: a column of 4 dots near each edge, always visible and fixed in place. They're
+ *    steady landmarks, like the edge of a window.
+ *  - Motion dots: appear between the columns as the car moves. Gentle motion brings out a few;
+ *    stronger motion brings out more. They flow the way your body is pushed (speeding up → they
+ *    flow down, braking → up, turning left → right), so your eyes see what your body feels.
  */
 class DotsView(
     context: Context,
@@ -40,11 +40,14 @@ class DotsView(
         strokeWidth = 1.5f * density
     }
 
-    internal var offX = 0f; private set
-    internal var offY = 0f; private set
+    /** Sub-cell offset of the moving lattice, in px, kept within one lattice spacing. */
     internal var flowX = 0f; private set
-    private var flowY = 0f
-    internal var flowAlpha = 0f; private set
+    internal var flowY = 0f; private set
+    /** Whole lattice cells the flow has moved, so each motion dot keeps its identity. */
+    private var cellX = 0
+    private var cellY = 0
+    /** How much motion is showing, 0 (none) … 1 (every motion dot visible). */
+    internal var level = 0f; private set
     private var lastFrame = 0L
     private var lastColorRefresh = 0L
     private var running = false
@@ -90,93 +93,114 @@ class DotsView(
      * Returns true if anything visible changed.
      */
     internal fun step(dt: Float): Boolean {
-        val prevX = offX; val prevY = offY; val prevAlpha = flowAlpha
+        val prevLevel = level
         val lat = (motion.lateral * sensitivity).takeIf { it.isFinite() } ?: 0f
         val fwd = (motion.forward * sensitivity).takeIf { it.isFinite() } ?: 0f
-        val minDim = min(width, height).toFloat().coerceAtLeast(1f)
+        val spacing = spacing()
 
-        // Side dots: spring toward a displacement proportional to acceleration.
-        val gain = 0.045f * minDim            // px per m/s² (≈36 px per m/s² on a P11)
-        val tx = (-lat * gain).coerceIn(-maxOffX(), maxOffX())
-        val ty = (fwd * gain).coerceIn(-maxOffY(), maxOffY())
-        val k = 1f - exp(-dt / 0.08f)
-        offX += (tx - offX) * k
-        offY += (ty - offY) * k
-
-        // Flow dots: drift while accelerating, fade in with stronger motion.
+        // How many motion dots show: none below ~0.3 m/s², all of them by ~2.3 m/s².
         val mag = sqrt(lat * lat + fwd * fwd)
-        val flowSpeed = 0.06f * minDim       // px/s per m/s²
-        flowX += -lat * flowSpeed * dt
-        flowY += fwd * flowSpeed * dt
-        val spacing = minDim / 4.2f
-        flowX -= floor(flowX / spacing) * spacing   // keep bounded over long drives
-        flowY -= floor(flowY / spacing) * spacing
-        val target = ((mag - 0.6f) / 1.6f).coerceIn(0f, 1f)
-        val fadeTau = if (target > flowAlpha) 0.25f else 1.2f
-        flowAlpha += (target - flowAlpha) * (1f - exp(-dt / fadeTau))
-        if (flowAlpha < 0.005f && target == 0f) flowAlpha = 0f
-        if (!offX.isFinite() || !offY.isFinite()) { offX = 0f; offY = 0f }
-        if (!flowX.isFinite() || !flowY.isFinite()) { flowX = 0f; flowY = 0f }
-        if (!flowAlpha.isFinite()) flowAlpha = 0f
+        val target = ((mag - 0.3f) / 2f).coerceIn(0f, 1f)
+        val tau = if (target > level) 0.25f else 1.2f   // appear quickly, fade out gently
+        level += (target - level) * (1f - exp(-dt / tau))
+        if (level < 0.003f && target == 0f) level = 0f
+        if (!level.isFinite()) level = 0f
 
-        return abs(offX - prevX) > 0.05f || abs(offY - prevY) > 0.05f ||
-            flowAlpha > 0f || flowAlpha != prevAlpha
+        // Flow the way the body is pushed: opposite to the car's acceleration.
+        val speed = 0.06f * minDim()          // px/s per m/s²
+        flowX += -lat * speed * dt
+        flowY += fwd * speed * dt
+        if (!flowX.isFinite() || !flowY.isFinite()) { flowX = 0f; flowY = 0f }
+        val kx = floor(flowX / spacing).toInt()
+        val ky = floor(flowY / spacing).toInt()
+        flowX -= kx * spacing; cellX += kx
+        flowY -= ky * spacing; cellY += ky
+
+        return level > 0f || level != prevLevel
     }
 
     private fun minDim() = min(width, height).toFloat().coerceAtLeast(1f)
     private fun radius() = 7f * density * dotScale
-    /** Sideways travel limit: the side columns must never slide off the screen. */
-    internal fun maxOffX() = 0.09f * minDim()
-    internal fun maxOffY() = 0.16f * minDim()
+    private fun spacing() = minDim() / 4.2f
     /** Distance of the side columns from the screen edges. */
-    internal fun sideMargin() = maxOffX() + radius() * 2f + 6f * density
+    internal fun sideMargin() = radius() * 2f + 20f * density
+    /** Vertical position of side dot [i] (0–3): spread from 10% to 90% of the height. */
+    internal fun sideY(i: Int) = height * (0.1f + 0.8f * i / 3f)
+
+    /** Stable per-dot value in [0, 1): decides at which motion level a dot appears. */
+    private fun threshold(ix: Int, iy: Int): Float {
+        var h = ix * 0x27d4eb2d + iy * 0x165667b1
+        h = (h xor (h ushr 15)) * 0x2c1b3c6d
+        h = h xor (h ushr 12)
+        return (h and 0xFFFF) / 65536f
+    }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-        val minDim = min(w, h)
         val r = radius()
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val lum = luminanceAt
 
-        // Side columns: 4 dots each.
+        // Side columns: 4 fixed dots each.
         val margin = sideMargin()
         for (side in 0..1) {
-            val baseX = if (side == 0) margin else w - margin
-            for (i in 1..4) {
-                val baseY = h * i / 5f
-                drawDot(canvas, baseX + offX, baseY + offY, r, 1f, lum, night, side * 4 + i - 1)
-            }
+            val x = if (side == 0) margin else w - margin
+            for (i in 0..3) drawDot(canvas, x, sideY(i), r, 1f, lum, night, side * 4 + i)
         }
 
-        // Flow lattice across the middle of the screen.
-        if (flowAlpha > 0.01f) {
-            val spacing = minDim / 4.2f
-            val left = margin * 2.4f
-            val right = w - margin * 2.4f
-            val fx = flowX - floor(flowX / spacing) * spacing
-            val fy = flowY - floor(flowY / spacing) * spacing
-            var row = 0
-            var y = fy - spacing
-            while (y < h + spacing) {
-                // Stagger alternate rows for a natural, non-grid look.
-                val stagger = if (row % 2 == 0) 0f else spacing / 2f
-                var x = fx + stagger - spacing
-                while (x < w + spacing) {
-                    if (x in left..right && y in 0f..h) {
-                        // Fade dots out near the side columns so the two layers stay distinct.
-                        val edge = min(x - left, right - x) / spacing
-                        val a = flowAlpha * edge.coerceIn(0f, 1f)
-                        if (a > 0.01f) drawDot(canvas, x, y, r * 0.8f, a, lum, night)
-                    }
-                    x += spacing
+        // Motion dots between the columns.
+        if (level <= 0f) return
+        val spacing = spacing()
+        val left = margin + spacing * 0.6f
+        val right = w - margin - spacing * 0.6f
+        var row = -1
+        while (true) {
+            val y = flowY + row * spacing
+            if (y > h + spacing) break
+            val idY = row - cellY
+            // Stagger alternate rows for a natural, non-grid look (follows the dot, not the screen).
+            val stagger = if (idY and 1 == 0) 0f else spacing / 2f
+            var col = -1
+            while (true) {
+                val x = flowX + stagger + col * spacing
+                if (x > w + spacing) break
+                if (x in left..right && y in 0f..h) {
+                    // Each dot fades in once the motion level passes its own threshold, so
+                    // stronger motion shows more dots. Thresholds top out at 0.85 → all appear.
+                    val thr = threshold(col - cellX, idY) * 0.85f
+                    var a = ((level - thr) / 0.12f).coerceIn(0f, 1f)
+                    // Soften dots right next to the side columns so the two layers stay distinct.
+                    a *= (min(x - left, right - x) / (spacing * 0.5f)).coerceIn(0f, 1f)
+                    if (a > 0.01f) drawDot(canvas, x, y, r * 0.8f, a, lum, night)
                 }
-                y += spacing
-                row++
+                col++
             }
+            row++
         }
+    }
+
+    /** Number of motion dots currently visible (for diagnostics and tests). */
+    internal fun visibleMotionDots(): Int {
+        if (level <= 0f || width == 0) return 0
+        val spacing = spacing(); val margin = sideMargin()
+        val left = margin + spacing * 0.6f; val right = width - margin - spacing * 0.6f
+        var n = 0; var row = -1
+        while (flowY + row * spacing <= height + spacing) {
+            val y = flowY + row * spacing; val idY = row - cellY
+            val stagger = if (idY and 1 == 0) 0f else spacing / 2f
+            var col = -1
+            while (flowX + stagger + col * spacing <= width + spacing) {
+                val x = flowX + stagger + col * spacing
+                if (x in left..right && y in 0f..height.toFloat() &&
+                    level - threshold(col - cellX, idY) * 0.85f > 0.06f) n++
+                col++
+            }
+            row++
+        }
+        return n
     }
 
     private val sideDark = arrayOfNulls<Boolean>(8)
