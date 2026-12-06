@@ -142,6 +142,17 @@ class MotionProcessorTest {
         assertTrue("forward=${p.forward}", p.forward > 1.2f)
     }
 
+    @Test fun badSensorSamples_areIgnored() {
+        val p = processor()
+        val g = floatArrayOf(0f, G, 0f)
+        feedFused(p, g, zero, 1f)
+        feedFused(p, g, floatArrayOf(Float.NaN, 0f, Float.POSITIVE_INFINITY), 0.2f)
+        feedFused(p, floatArrayOf(Float.NaN, Float.NaN, Float.NaN), zero, 0.2f)
+        assertTrue(p.lateral.isFinite() && p.forward.isFinite())
+        feedFused(p, g, floatArrayOf(0f, 0f, -2f), 1f)
+        assertEquals(2f, p.forward, 0.3f)
+    }
+
     @Test fun steadyCruise_recentres() {
         val p = processor()
         val g = floatArrayOf(0f, G, 0f)

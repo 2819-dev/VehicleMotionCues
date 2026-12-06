@@ -67,7 +67,13 @@ class MotionProcessor(
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
+    /** Which sensor path is in use, for diagnostics. */
+    val mode get() = if (fused) "fused linear+gravity" else if (accelSensor != null) "accelerometer only" else "no sensors"
+
     override fun onSensorChanged(e: SensorEvent) {
+        // Some sensor stacks occasionally emit NaN/∞ (e.g. while fusion re-initialises).
+        // One bad sample must never poison the smoothed state.
+        if (e.values.size < 3 || !e.values[0].isFinite() || !e.values[1].isFinite() || !e.values[2].isFinite()) return
         when (e.sensor.type) {
             Sensor.TYPE_GRAVITY -> {
                 System.arraycopy(e.values, 0, gravity, 0, 3); haveGravity = true
@@ -138,6 +144,10 @@ class MotionProcessor(
         val k = 1f - exp(-dt / 0.12f)
         smLat += (lat - smLat) * k
         smFwd += (fwd - smFwd) * k
+        if (!smLat.isFinite() || !smFwd.isFinite()) {
+            smLat = 0f; smFwd = 0f
+            bias.fill(0f)
+        }
         lateral = smLat
         forward = smFwd
     }

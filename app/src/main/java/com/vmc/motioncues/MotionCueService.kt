@@ -154,6 +154,18 @@ class MotionCueService : Service(), SharedPreferences.OnSharedPreferenceChangeLi
         updateNotification()
     }
 
+    /** `adb shell dumpsys activity service com.vmc.motioncues` prints live state. */
+    override fun dump(fd: java.io.FileDescriptor?, pw: java.io.PrintWriter, args: Array<out String>?) {
+        pw.println("running=${dots != null} autoStarted=$autoStarted matching=${sampler != null}")
+        pw.println("sensors=${motion?.mode} rotation=$rotation")
+        pw.println("lateral=${motion?.lateral} forward=${motion?.forward}")
+        dots?.let {
+            pw.println("view=${it.width}x${it.height} attached=${it.isAttachedToWindow} shown=${it.isShown}")
+            pw.println("offX=${it.offX} offY=${it.offY} flowAlpha=${it.flowAlpha} flowX=${it.flowX}")
+            pw.println("dotScale=${it.dotScale} sensitivity=${it.sensitivity}")
+        }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         rotation = display.rotation

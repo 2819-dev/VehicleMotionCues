@@ -99,6 +99,14 @@ class DotsViewTest {
         assertTrue(v.step(1 / 60f))
     }
 
+    @Test fun nanMotion_neverMakesDotsDisappear() {
+        val m = FakeMotion(); val v = view(m)
+        m.lateral = Float.NaN; m.forward = Float.POSITIVE_INFINITY; settle(v, 0.5f)
+        assertEquals(8, blobs(render(v)).size)
+        m.lateral = 0f; m.forward = 0f; settle(v, 0.5f)
+        assertEquals(8, blobs(render(v)).size)
+    }
+
     @Test fun speedingUp_dotsSlideDown_braking_dotsSlideUp() {
         val m = FakeMotion(); val v = view(m)
         m.forward = 2f; settle(v, 0.5f)

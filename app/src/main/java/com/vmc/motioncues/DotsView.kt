@@ -42,7 +42,7 @@ class DotsView(
 
     internal var offX = 0f; private set
     internal var offY = 0f; private set
-    private var flowX = 0f
+    internal var flowX = 0f; private set
     private var flowY = 0f
     internal var flowAlpha = 0f; private set
     private var lastFrame = 0L
@@ -91,8 +91,8 @@ class DotsView(
      */
     internal fun step(dt: Float): Boolean {
         val prevX = offX; val prevY = offY; val prevAlpha = flowAlpha
-        val lat = motion.lateral * sensitivity
-        val fwd = motion.forward * sensitivity
+        val lat = (motion.lateral * sensitivity).takeIf { it.isFinite() } ?: 0f
+        val fwd = (motion.forward * sensitivity).takeIf { it.isFinite() } ?: 0f
         val minDim = min(width, height).toFloat().coerceAtLeast(1f)
 
         // Side dots: spring toward a displacement proportional to acceleration.
@@ -115,6 +115,9 @@ class DotsView(
         val fadeTau = if (target > flowAlpha) 0.25f else 1.2f
         flowAlpha += (target - flowAlpha) * (1f - exp(-dt / fadeTau))
         if (flowAlpha < 0.005f && target == 0f) flowAlpha = 0f
+        if (!offX.isFinite() || !offY.isFinite()) { offX = 0f; offY = 0f }
+        if (!flowX.isFinite() || !flowY.isFinite()) { flowX = 0f; flowY = 0f }
+        if (!flowAlpha.isFinite()) flowAlpha = 0f
 
         return abs(offX - prevX) > 0.05f || abs(offY - prevY) > 0.05f ||
             flowAlpha > 0f || flowAlpha != prevAlpha

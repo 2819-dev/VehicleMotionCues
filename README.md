@@ -4,6 +4,20 @@ A small Android tablet app (built for the Lenovo Tab P11 family, Android 11+) th
 sickness. It shows animated dots on the screen that move with the car, so what your eyes see
 matches what your body feels. It works like Apple's Vehicle Motion Cues.
 
+![Scripted drive: speeding up, left turn, braking](screenshots/demo/drive_demo.gif)
+
+| Main screen (light) | Main screen (dark) | Dots on, over the home screen |
+|---|---|---|
+| ![](screenshots/emulator/1_app_landscape_off.png) | ![](screenshots/app_landscape_dark.png) | ![](screenshots/emulator/3_dots_over_home_screen.png) |
+
+| Left turn, matched colors | Hard braking, ringed dots | Portrait, dots on |
+|---|---|---|
+| ![](screenshots/demo/3_left_turn_matched_colors.png) | ![](screenshots/demo/4_hard_braking_ringed.png) | ![](screenshots/app_portrait_running.png) |
+
+`screenshots/emulator/` holds real captures from an Android 11 emulator set up like a
+Tab P11 (2000×1200). The other images are rendered by the test suite from the app's own drawing
+code.
+
 ## What you see
 
 - **4 dots on the left and 4 on the right**, always on. They slide opposite to the car's
@@ -37,10 +51,17 @@ Tip: Lenovo's battery manager can stop background apps. If auto-start stops work
 Settings → Battery → App battery management (or Apps → Motion Cues → Battery) and set the app to
 **Unrestricted / Don't optimize**.
 
+Note: Android hides every app's overlay while its own **Settings** app (and a few system
+dialogs) is open, as a security measure. The dots come back as soon as you leave Settings.
+
 ## Build
 
 ```bash
 ./gradlew assembleRelease   # → app/build/outputs/apk/release/app-release.apk
+```
+
+```bash
+./gradlew testReleaseUnitTest   # 51 tests; also regenerates the screenshots
 ```
 
 The APK is signed with `keystore/sideload.jks`, a key kept in the repository so that every build
