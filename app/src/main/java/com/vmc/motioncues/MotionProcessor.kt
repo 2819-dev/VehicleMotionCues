@@ -20,13 +20,21 @@ import kotlin.math.sqrt
  * Uses the fused linear-acceleration + gravity sensors when the tablet has them (needs a
  * gyroscope); otherwise falls back to the plain accelerometer with a slow gravity filter.
  */
+/** Vehicle acceleration in screen terms, in m/s². */
+interface MotionSource {
+    /** Positive = vehicle accelerating toward the screen's right edge. */
+    val lateral: Float
+    /** Positive = vehicle accelerating in the direction the viewer faces. */
+    val forward: Float
+}
+
 class MotionProcessor(
     private val sensorManager: SensorManager,
     private val rotationProvider: () -> Int,
-) : SensorEventListener {
+) : SensorEventListener, MotionSource {
 
-    @Volatile var lateral = 0f; private set
-    @Volatile var forward = 0f; private set
+    @Volatile override var lateral = 0f; private set
+    @Volatile override var forward = 0f; private set
 
     private val linearSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
     private val gravitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)

@@ -22,7 +22,7 @@ import kotlin.math.sqrt
  */
 class DotsView(
     context: Context,
-    private val motion: MotionProcessor,
+    private val motion: MotionSource,
 ) : View(context) {
 
     /** Returns screen luminance 0..1 at a point given as fractions of the screen, or null. */
@@ -38,18 +38,21 @@ class DotsView(
         strokeWidth = 1.5f * density
     }
 
-    private var offX = 0f
-    private var offY = 0f
+    internal var offX = 0f; private set
+    internal var offY = 0f; private set
     private var flowX = 0f
     private var flowY = 0f
-    private var flowAlpha = 0f
+    internal var flowAlpha = 0f; private set
     private var lastFrame = 0L
     private var running = false
 
     private val frame = object : Runnable {
         override fun run() {
             if (!running) return
-            step()
+            val now = System.nanoTime()
+            val dt = if (lastFrame == 0L) 1 / 60f else ((now - lastFrame) / 1e9f).coerceIn(0f, 0.1f)
+            lastFrame = now
+            step(dt)
             invalidate()
             postOnAnimation(this)
         }
@@ -73,11 +76,8 @@ class DotsView(
         onSizeChangedListener?.invoke(w, h)
     }
 
-    private fun step() {
-        val now = System.nanoTime()
-        val dt = if (lastFrame == 0L) 1 / 60f else ((now - lastFrame) / 1e9f).coerceIn(0f, 0.1f)
-        lastFrame = now
-
+    /** Advances the animation by [dt] seconds. Called every frame; also used by tests. */
+    internal fun step(dt: Float) {
         val lat = motion.lateral * sensitivity
         val fwd = motion.forward * sensitivity
         val minDim = min(width, height).toFloat().coerceAtLeast(1f)
