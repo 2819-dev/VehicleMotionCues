@@ -33,12 +33,11 @@ class MainActivity : AppCompatActivity() {
     private var pendingStartAfterOverlay = false
 
     private val stateListener: () -> Unit = { runOnUiThread { render() } }
-    private val updateListener: (Updater.State) -> Unit = { renderUpdate(it) }
+    private val updateListener: (Updater.State) -> Unit = { renderUpdate(it); resumePendingInstall(it) }
     private lateinit var updateButton: MaterialButton
     private lateinit var updateStatus: TextView
     private lateinit var updateProgress: com.google.android.material.progressindicator.LinearProgressIndicator
     /** Set while the user is in Settings allowing "Install unknown apps". */
-    private var pendingInstall: Release? = null
 
     private val captureLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -150,9 +149,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        pendingInstall?.let { r ->
-            if (Updater.canInstall(this)) { pendingInstall = null; Updater.downloadAndInstall(this, r) }
-        }
+        resumePendingInstall(Updater.state)
         if (pendingStartAfterOverlay && Settings.canDrawOverlays(this)) {
             pendingStartAfterOverlay = false
             onStartPressed()
@@ -174,12 +171,30 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (!Updater.canInstall(this)) {
-            pendingInstall = r
+            prefs.pendingInstallVersion = r.versionName
             Toast.makeText(this, R.string.update_need_permission, Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
         Updater.downloadAndInstall(this, r)
+    }
+
+    /**
+     * Continues an install the user started before granting "Install unknown apps". Granting it
+     * restarts the app, so the request is kept in [Prefs]; once the check finds that version
+     * again, it installs without another tap.
+     */
+    private fun resumePendingInstall(st: Updater.State) {
+        val wanted = prefs.pendingInstallVersion ?: return
+        if (!Updater.canInstall(this) || MotionCueService.running) return
+        when {
+            st is Updater.State.Available && st.release.versionName == wanted -> {
+                prefs.pendingInstallVersion = null
+                Updater.downloadAndInstall(this, st.release)
+            }
+            st is Updater.State.UpToDate || st is Updater.State.Available ->
+                prefs.pendingInstallVersion = null   // already installed, or a newer one appeared
+        }
     }
 
     private fun renderUpdate(st: Updater.State) {

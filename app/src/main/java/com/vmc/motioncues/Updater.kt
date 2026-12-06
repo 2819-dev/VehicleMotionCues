@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 import java.io.File
@@ -31,6 +32,7 @@ data class Release(val versionName: String, val apkUrl: String, val notes: Strin
  * open, or as a notification when it isn't.
  */
 object Updater {
+    private const val TAG = "MotionCuesUpdater"
 
     sealed class State {
         object Idle : State()
@@ -91,7 +93,7 @@ object Updater {
     /** Blocking: fetches the latest release. Call off the main thread. */
     fun fetchLatest(url: String = BuildConfig.UPDATE_URL): Release? {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000; readTimeout = 15_000
+            connectTimeout = 30_000; readTimeout = 30_000
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "MotionCues-Android")
         }
@@ -114,7 +116,7 @@ object Updater {
         var hops = 0
         while (true) {   // GitHub redirects downloads to its file CDN
             c = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000; readTimeout = 30_000
+                connectTimeout = 30_000; readTimeout = 60_000
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", "MotionCues-Android")
             }
@@ -205,6 +207,7 @@ object Updater {
                 val r = fetchLatest()
                 setState(if (r != null && isNewer(r.versionName, currentVersion(app))) State.Available(r) else State.UpToDate(currentVersion(app)))
             } catch (e: Exception) {
+                Log.w(TAG, "Update check failed", e)
                 setState(State.Error("Couldn't check for updates. Are you online?"))
             }
         }
@@ -221,6 +224,7 @@ object Updater {
                 verify(app, apk)?.let { setState(State.Error(it)); apk.delete(); return@execute }
                 install(app, apk)
             } catch (e: Exception) {
+                Log.w(TAG, "Update download/install failed", e)
                 setState(State.Error("Update failed: ${e.message ?: "unknown error"}"))
             }
         }

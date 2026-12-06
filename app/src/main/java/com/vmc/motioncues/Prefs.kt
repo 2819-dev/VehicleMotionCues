@@ -20,6 +20,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_AUTO_UPDATE, true)
         set(v) = sp.edit().putBoolean(KEY_AUTO_UPDATE, v).apply()
 
+    /**
+     * Version the user asked to install before granting "Install unknown apps". Saved because
+     * granting that permission makes Android restart the app, which would lose the request.
+     */
+    var pendingInstallVersion: String?
+        get() = sp.getString(KEY_PENDING_INSTALL, null)
+        set(v) = sp.edit().putString(KEY_PENDING_INSTALL, v).apply()
+
     /** Dot size multiplier, 0.5 – 2.0 (1.0 = medium). */
     var dotSize: Float
         get() = sp.getFloat(KEY_SIZE, 1f)
@@ -36,5 +44,6 @@ class Prefs(context: Context) {
         const val KEY_SIZE = "dot_size"
         const val KEY_AUTO_UPDATE = "auto_update"
         const val KEY_SENSITIVITY = "sensitivity"
+        const val KEY_PENDING_INSTALL = "pending_install_version"
     }
 }

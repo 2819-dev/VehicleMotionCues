@@ -13,8 +13,8 @@ android {
         targetSdk = 35
         // Bump both for every release: pushing a new versionName to the default branch makes
         // GitHub Actions publish it as a Release, which installed apps pick up as an update.
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         buildConfigField("String", "UPDATE_URL",
             "\"https://api.github.com/repos/2819-dev/VehicleMotionCues/releases/latest\"")
     }
