@@ -1,0 +1,56 @@
+# Vehicle Motion Cues for Android
+
+A small Android tablet app (built for the Lenovo Tab P11 family, Android 11+) that helps with car
+sickness. It shows animated dots on the screen that move with the car, so what your eyes see
+matches what your body feels. It works like Apple's Vehicle Motion Cues.
+
+## What you see
+
+- **4 dots on the left and 4 on the right**, always on. They slide opposite to the car's
+  acceleration, the way loose objects in the car do. Braking slides them up, speeding up slides
+  them down, and turning left slides them right.
+- **More dots across the screen** fade in when the motion gets stronger, such as hard braking or
+  sharp turns. They flow in the direction of the motion and fade out once the ride is smooth again.
+- The dots **float over every app** (video, games, browser) and never block touches.
+
+## Controls
+
+| Control | What it does |
+|---|---|
+| **START / STOP** | Turns the dots on or off. You can also stop them from the notification. |
+| **Automatically start in vehicle** | Uses Google Play services activity recognition. It starts the dots about a minute into a car ride and turns them off when you get out. A session you started yourself only stops when you press STOP. |
+| **Match dot colors to screen** | Off: dots are gray with a contrasting ring, following the tablet's dark/light mode. On: each dot turns dark over bright content and light over dark content. Android asks you to allow screen capture each time you press START. The screen is read as a tiny 64-px-wide brightness map in memory and nothing is saved. Automatic starts always use the ringed dots, because there is nobody to approve the capture prompt. |
+| **Dot size / Sensitivity** | Changes take effect immediately, even while the dots are on. |
+
+The app screen itself follows the system dark/light theme.
+
+## Install
+
+1. On the tablet, download `dist/MotionCues.apk` from this repository. You can also get it from
+   the **Build APK** GitHub Actions run (Actions → latest run → *MotionCues-apk*).
+2. Open it and allow "Install unknown apps" for your browser or file manager when asked.
+3. Open **Motion Cues** and press **START**. When asked, allow **Display over other apps** and
+   notifications.
+4. For auto-start, turn on the toggle and allow **Physical activity**.
+
+Tip: Lenovo's battery manager can stop background apps. If auto-start stops working, go to
+Settings → Battery → App battery management (or Apps → Motion Cues → Battery) and set the app to
+**Unrestricted / Don't optimize**.
+
+## Build
+
+```bash
+./gradlew assembleRelease   # → app/build/outputs/apk/release/app-release.apk
+```
+
+The APK is signed with `keystore/sideload.jks`, a key kept in the repository so that every build
+installs over the previous one. It is only for sideloading. Do not use it for a Play Store
+release.
+
+## How motion is measured
+
+The gravity sensor gives "up". The screen's horizontal axis, projected flat, gives "sideways".
+`up × sideways` gives "forward" (the direction you face). This works whether the tablet is held
+upright, tilted, or lying flat, in portrait or landscape. Tablets with a gyroscope use Android's
+fused linear-acceleration sensor. Tablets without one fall back to the accelerometer with a slow
+gravity filter. A 15-second bias filter re-centres the dots while cruising.

@@ -1,0 +1,5 @@
+<resources>
+    <color name="start_green">#1E9E5A</color>
+    <color name="stop_red">#D93A3A</color>
+    <color name="launcher_bg">#16324F</color>
+</resources>

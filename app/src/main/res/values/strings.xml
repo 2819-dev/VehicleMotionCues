@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Motion Cues</string>
+    <string name="title">Vehicle Motion Cues</string>
+    <string name="start">START</string>
+    <string name="stop">STOP</string>
+    <string name="status_off">Dots are off</string>
+    <string name="status_on">Dots are on. They float over other apps.</string>
+    <string name="status_on_matching">Dots are on and match what\'s on screen.</string>
+    <string name="auto_start">Automatically start in vehicle</string>
+    <string name="auto_start_sub">Turns on when riding in a car and off when you get out</string>
+    <string name="match_colors">Match dot colors to screen</string>
+    <string name="match_colors_sub">More reliable dark/light dots. Android asks to allow screen capture each time you press START. Nothing is recorded or saved.</string>
+    <string name="dot_size">Dot size</string>
+    <string name="sensitivity">Sensitivity</string>
+    <string name="overlay_needed">Allow \"Display over other apps\" for Motion Cues, then come back.</string>
+    <string name="activity_needed">Physical activity permission is needed to detect when you\'re in a vehicle.</string>
+    <string name="notif_channel">Motion cues</string>
+    <string name="notif_title">Motion cues are on</string>
+    <string name="notif_text_auto">Started automatically in vehicle</string>
+    <string name="notif_text">Tap to open settings</string>
+    <string name="notif_stop">Stop</string>
+</resources>
