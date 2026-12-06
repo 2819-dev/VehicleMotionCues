@@ -91,6 +91,14 @@ class DotsViewTest {
         ys.forEachIndexed { i, y -> assertEquals(H * (i + 1) / 5f, y, 3f) }
     }
 
+    @Test fun atRest_noRedrawNeeded_motionWakesItUp() {
+        val m = FakeMotion(); val v = view(m)
+        settle(v, 1f)
+        assertTrue("idle frame should not need a redraw", !v.step(1 / 60f))
+        m.forward = 1f
+        assertTrue(v.step(1 / 60f))
+    }
+
     @Test fun speedingUp_dotsSlideDown_braking_dotsSlideUp() {
         val m = FakeMotion(); val v = view(m)
         m.forward = 2f; settle(v, 0.5f)
@@ -105,13 +113,25 @@ class DotsViewTest {
         m.lateral = -2f; settle(v, 0.5f)
         assertTrue("offX=${v.offX}", v.offX > 80f)
         val dots = blobs(render(v))
-        assertTrue(dots.filter { it.first < W / 2 }.all { it.first > 0.055f * W + 80 })
+        assertTrue(dots.filter { it.first < W / 2 }.all { it.first > v.sideMargin() + 80 })
+    }
+
+    @Test fun hardestTurns_neverPushSideDotsOffScreen() {
+        val m = FakeMotion(); val v = view(m).apply { dotScale = 2f; sensitivity = 3f }
+        for (lat in listOf(-20f, 20f)) {
+            m.lateral = lat; m.forward = 20f * Math.signum(lat); settle(v, 1f)
+            val r = 7f * ctx.resources.displayMetrics.density * 2f
+            val xs = listOf(v.sideMargin() + v.offX, W - v.sideMargin() + v.offX)
+            xs.forEach { x -> assertTrue("x=$x", x - r >= 0 && x + r <= W) }
+            val ys = (1..4).map { H * it / 5f + v.offY }
+            ys.forEach { y -> assertTrue("y=$y", y - r >= 0 && y + r <= H) }
+        }
     }
 
     @Test fun displacementIsCapped() {
         val m = FakeMotion(); val v = view(m)
         m.forward = 50f; settle(v, 1f)
-        assertTrue(v.offY <= 0.16f * H + 0.5f)
+        assertTrue(v.offY <= v.maxOffY() + 0.5f)
     }
 
     @Test fun sensitivityScalesMotion() {
@@ -128,7 +148,9 @@ class DotsViewTest {
             val px = IntArray(W * H); b.getPixels(px, 0, W, 0, 0, W, H)
             return px.count { Color.alpha(it) > 40 }
         }
-        assertEquals(4f, area(2f).toFloat() / area(1f), 0.4f)
+        // Fill area quadruples; the fixed-width ring makes the total a bit less than 4×.
+        val ratio = area(2f).toFloat() / area(1f)
+        assertTrue("ratio=$ratio", ratio in 3.2f..4.2f)
     }
 
     @Test fun strongMotion_extraDotsAppearAcrossScreen_andFadeAway() {
@@ -151,10 +173,22 @@ class DotsViewTest {
         val v = view(FakeMotion())
         v.luminanceAt = { fx, _ -> if (fx < 0.5f) 1f else 0.05f }
         val b = render(v)
-        val left = b.getPixel((0.055f * W).toInt(), H / 5)
-        val right = b.getPixel((W - 0.055f * W).toInt(), H / 5)
+        val left = b.getPixel(v.sideMargin().toInt(), H / 5)
+        val right = b.getPixel((W - v.sideMargin()).toInt(), H / 5)
         assertTrue("left=${Integer.toHexString(left)}", Color.red(left) < 90)
         assertTrue("right=${Integer.toHexString(right)}", Color.red(right) > 170)
+    }
+
+    @Test fun matchColors_dotsStayVisibleOnMidGray() {
+        val v = view(FakeMotion())
+        for (lum in listOf(0.40f, 0.48f, 0.5f, 0.52f, 0.6f)) {
+            val g = (lum * 255).toInt()
+            val bg = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(g, g, g)) }
+            v.luminanceAt = { _, _ -> lum }
+            val b = render(v, bg)
+            val c = b.getPixel(v.sideMargin().toInt(), H / 5)
+            assertTrue("lum=$lum dot=${Color.red(c)} bg=$g", Math.abs(Color.red(c) - g) > 60)
+        }
     }
 
     @Test fun noMatching_dotsHaveContrastRing_visibleOnBlackAndWhite() {
@@ -162,7 +196,7 @@ class DotsViewTest {
         for (bgColor in listOf(Color.WHITE, Color.BLACK)) {
             val bg = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).apply { eraseColor(bgColor) }
             val b = render(v, bg)
-            val cx = (0.055f * W).toInt(); val cy = H / 5
+            val cx = v.sideMargin().toInt(); val cy = H / 5
             val r = (7f * ctx.resources.displayMetrics.density).toInt()
             // Some pixel within the dot must contrast strongly with the background.
             val contrast = (cx - r..cx + r).maxOf { x -> Math.abs(Color.red(b.getPixel(x, cy)) - Color.red(bgColor)) }

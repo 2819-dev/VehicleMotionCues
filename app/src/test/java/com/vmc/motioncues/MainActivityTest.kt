@@ -55,7 +55,7 @@ class MainActivityTest {
         }
     }
 
-    @Test @Config(qualifiers = "w800dp-h1333dp-port-hdpi-night")
+    @Test @Config(qualifiers = "w800dp-h1333dp-port-night-hdpi")
     fun darkMode_screenshot() {
         ActivityScenario.launch(MainActivity::class.java).onActivity { a ->
             shot(a.window.decorView, "app_portrait_dark")
@@ -69,7 +69,7 @@ class MainActivityTest {
         }
     }
 
-    @Test @Config(qualifiers = "w1333dp-h800dp-land-hdpi-night")
+    @Test @Config(qualifiers = "w1333dp-h800dp-land-night-hdpi")
     fun landscapeDark_screenshot() {
         ActivityScenario.launch(MainActivity::class.java).onActivity { a ->
             shot(a.window.decorView, "app_landscape_dark")
